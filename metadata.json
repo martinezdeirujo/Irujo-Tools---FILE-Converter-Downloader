@@ -1,0 +1,11 @@
+{
+  "name": "Irujo Legal Tools - FILE Converter",
+  "description": "Conversor universal de archivos, captura de pantalla, grabador optimizado para WhatsApp y transcripción judicial local y asistida.",
+  "requestFramePermissions": [
+    "microphone",
+    "display-capture"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

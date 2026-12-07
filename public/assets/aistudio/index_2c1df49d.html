@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#059669">
+    <meta name="application-name" content="Irujo Legal Tools - FILE Converter">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Irujo Legal Tools - FILE Converter</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Librerías locales de procesamiento -->
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    </script>
+    <!-- Motor IA Local Offline de Respaldo (Whisper Small) -->
+    <script type="module">
+        try {
+            const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0');
+            env.allowLocalModels = false;
+            window.whisperPipeline = null;
+
+            window.transcribeAudioBufferLocal = async function(float32Audio, onProgress) {
+                if (!window.whisperPipeline) {
+                    const fileProgress = {};
+                    if (onProgress) onProgress("Descargando respaldo local Whisper Small (~240 MB) por única vez...");
+                    window.whisperPipeline = await pipeline(
+                        'automatic-speech-recognition',
+                        'Xenova/whisper-small',
+                        {
+                            device: 'wasm',
+                            dtype: 'q8',
+                            progress_callback: (p) => {
+                                if (p.status === 'progress' && p.file && onProgress) {
+                                    fileProgress[p.file] = p.progress || 0;
+                                    const vals = Object.values(fileProgress);
+                                    const avg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+                                    onProgress(`Descargando motor offline Whisper Small (única vez): ${avg}%`);
+                                }
+                            }
+                        }
+                    );
+                }
+
+                if (onProgress) onProgress("Transcribiendo audio offline en español (Whisper Small)...");
+                const output = await window.whisperPipeline(float32Audio, {
+                    language: 'spanish',
+                    task: 'transcribe',
+                    chunk_length_s: 30,
+                    stride_length_s: 5,
+                    return_timestamps: false
+                });
+                return (output.text || '').trim();
+            };
+        } catch (e) {
+            console.warn("Motor Whisper offline no disponible sin conexión inicial:", e);
+        }
+    </script>
+    <!-- FontAwesome & Inter -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+        }
+        .checkerboard {
+            background-image: linear-gradient(45deg, #0f172a 25%, transparent 25%), 
+                              linear-gradient(-45deg, #0f172a 25%, transparent 25%), 
+                              linear-gradient(45deg, transparent 75%, #0f172a 75%), 
+                              linear-gradient(-45deg, transparent 75%, #0f172a 75%);
+            background-size: 24px 24px;
+            background-position: 0 0, 0 12px, 12px -12px, -12px 0px;
+        }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #020617; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 5px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    </style>
+    <script>
+        (function setupPWAInstall() {
+            const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#059669"/><circle cx="256" cy="256" r="150" fill="none" stroke="#ffffff" stroke-width="32" stroke-dasharray="60 30"/><path d="M256 176v160M176 256h160" stroke="#ffffff" stroke-width="36" stroke-linecap="round"/></svg>`;
+            const iconDataUrl = 'data:image/svg+xml;base64,' + btoa(svgIcon);
+
+            const linkIcon = document.createElement('link');
+            linkIcon.rel = 'icon';
+            linkIcon.type = 'image/svg+xml';
+            linkIcon.href = iconDataUrl;
+            document.head.appendChild(linkIcon);
+
+            const manifestObj = {
+                name: "Irujo Legal Tools - FILE Converter",
+                short_name: "FILE Converter",
+                description: "Conversor, grabador y transcriptor local",
+                start_url: window.location.href,
+                display: "standalone",
+                background_color: "#020617",
+                theme_color: "#059669",
+                icons: [
+                    { src: iconDataUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+                    { src: iconDataUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+                ]
+            };
+
+            const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+            const manifestUrl = URL.createObjectURL(manifestBlob);
+            const manifestLink = document.createElement('link');
+            manifestLink.rel = 'manifest';
+            manifestLink.href = manifestUrl;
+            document.head.appendChild(manifestLink);
+        })();
+    </script>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen flex flex-col select-none overflow-hidden">
+
+    <!-- Header Institucional -->
+    <header class="bg-slate-900 border-b border-slate-800 px-6 py-3 flex items-center justify-between shadow-xl z-30 shrink-0">
+        <div class="flex items-center space-x-3.5">
+            <div class="bg-gradient-to-tr from-emerald-800 via-emerald-700 to-teal-600 text-white p-2.5 rounded-xl shadow-lg shadow-emerald-950/50 flex items-center justify-center border border-emerald-400/20">
+                <i class="fa-solid fa-scale-balanced text-lg"></i>
+            </div>
+            <div>
+                <div class="flex items-center space-x-2">
+                    <h1 class="text-base font-bold tracking-tight text-white">Irujo Legal Tools</h1>
+                    <span class="text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/30">FILE Converter</span>
+                </div>
+                <p class="text-xs text-slate-400">Estudio Jurídico - Conversor, captura y transcripción local</p>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-2.5 relative">
+            <!-- Solo Grabar Pantalla y Grabar Audio -->
+            <button id="btnScreenRecord" onclick="handleScreenRecordButtonClick()" class="bg-slate-800 hover:bg-emerald-900/50 text-emerald-300 border border-emerald-500/30 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center space-x-2 shadow">
+                <i id="iconScreenRecord" class="fa-solid fa-record-vinyl text-emerald-400"></i>
+                <span id="textScreenRecord">Grabar Pantalla</span>
+            </button>
+
+            <button id="btnAudioRecord" onclick="toggleAudioRecording()" class="bg-slate-800 hover:bg-emerald-900/50 text-emerald-300 border border-emerald-500/30 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center space-x-2 shadow">
+                <i id="iconAudioRecord" class="fa-solid fa-microphone text-emerald-400"></i>
+                <span id="textAudioRecord">Grabar Audio</span>
+            </button>
+
+            <button id="btnInstallPwa" onclick="triggerPwaInstallPrompt()" class="hidden bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center space-x-2 shadow-lg shadow-emerald-950/50">
+                <i class="fa-solid fa-download"></i>
+                <span>Instalar App</span>
+            </button>
+
+            <!-- Panel desplegable inline antes de empezar a grabar -->
+            <div id="screenRecordOptionsPanel" class="hidden absolute right-0 top-12 w-80 bg-slate-900 border border-emerald-500/40 rounded-2xl p-4 shadow-2xl z-50 space-y-3.5">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <span class="text-xs font-bold text-white flex items-center space-x-2">
+                        <i class="fa-solid fa-sliders text-emerald-400"></i>
+                        <span>Opciones de Captura (720p WhatsApp)</span>
+                    </span>
+                    <button onclick="closeScreenRecordOptions()" class="text-slate-400 hover:text-white text-xs cursor-pointer">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <!-- Opción Audio del Ambiente (Micrófono) -->
+                <div class="space-y-1.5">
+                    <span class="text-[11px] font-semibold text-slate-300 block">Audio del ambiente (micrófono):</span>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" id="optMicOn" onclick="setScreenMicOption(true)" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-emerald-600/25 border border-emerald-500 text-emerald-200 cursor-pointer transition">
+                            Con audio ambiente
+                        </button>
+                        <button type="button" id="optMicOff" onclick="setScreenMicOption(false)" class="py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-950 border border-slate-700 text-slate-400 hover:text-slate-200 cursor-pointer transition">
+                            Sin audio ambiente
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Opción Audio del Sistema (Equipo) -->
+                <div class="space-y-1.5">
+                    <span class="text-[11px] font-semibold text-slate-300 block">Audio del sistema (equipo):</span>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" id="optSysAudioOn" onclick="setScreenSysAudioOption(true)" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-emerald-600/25 border border-emerald-500 text-emerald-200 cursor-pointer transition">
+                            Con audio del sistema
+                        </button>
+                        <button type="button" id="optSysAudioOff" onclick="setScreenSysAudioOption(false)" class="py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-950 border border-slate-700 text-slate-400 hover:text-slate-200 cursor-pointer transition">
+                            Sin audio del sistema
+                        </button>
+                    </div>
+                </div>
+
+                <p class="text-[10px] text-slate-400 leading-snug">Graba en MP4 720p liviano (~1 Mbps) optimizado para enviarse y reproducirse directo en WhatsApp.</p>
+
+                <button type="button" onclick="startScreenRecordingWithOptions()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 rounded-xl text-xs transition cursor-pointer flex items-center justify-center space-x-2 shadow-lg">
+                    <i class="fa-solid fa-circle-dot"></i>
+                    <span>Elegir pantalla e iniciar</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Layout -->
+    <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+
+        <!-- Sidebar Izquierdo: Ajustes Preestablecidos y Cola -->
+        <aside class="w-full lg:w-80 bg-slate-900/95 border-r border-slate-800 flex flex-col min-h-0 overflow-y-auto z-20 shadow-2xl shrink-0 p-4 justify-between space-y-4">
+            <div class="space-y-4">
+                <!-- Estado de archivos cargados -->
+                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Lote en Mesa</span>
+                        <span id="batchCountBadge" class="text-[11px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-lg">0 archivos</span>
+                    </div>
+                    <div id="batchFileList" class="max-h-36 overflow-y-auto space-y-1.5 pr-1 text-xs">
+                        <p class="text-[11px] text-slate-500 italic py-2 text-center">Arrastra archivos al centro o haz clic para cargar.</p>
+                    </div>
+                    <div class="flex space-x-2 pt-1">
+                        <button onclick="triggerFilePicker()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs py-2 rounded-xl border border-slate-700 transition cursor-pointer flex items-center justify-center space-x-1.5">
+                            <i class="fa-solid fa-plus text-emerald-400"></i>
+                            <span>Agregar</span>
+                        </button>
+                        <button onclick="clearBatch()" class="bg-slate-800 hover:bg-red-950/60 text-slate-400 hover:text-red-300 text-xs px-3 py-2 rounded-xl border border-slate-700 transition cursor-pointer" title="Vaciar lote">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Ajustes Preestablecidos de Salida -->
+                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Ajustes de Conversión</span>
+                    
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-[11px] text-slate-300">
+                            <span>Calidad / Compresión</span>
+                            <span id="valQuality" class="font-mono text-emerald-400">85%</span>
+                        </div>
+                        <input type="range" id="rangeQuality" min="30" max="100" value="85" class="w-full accent-emerald-500 cursor-pointer bg-slate-800 h-1.5 rounded-lg" oninput="document.getElementById('valQuality').innerText = this.value + '%'">
+                    </div>
+
+                    <div class="space-y-1">
+                        <label class="text-[11px] text-slate-300 block">Resolución / DPI para PDF a Imagen</label>
+                        <select id="selectDpi" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                            <option value="1.5">150 DPI (Ligero)</option>
+                            <option value="2.0" selected>200 DPI (Estándar Alta Nitidez)</option>
+                            <option value="3.0">300 DPI (Impresión / Pericial)</option>
+                        </select>
+                    </div>
+
+                    <div class="pt-1 border-t border-slate-800 space-y-2">
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="text-[11px] text-slate-300">Unificar imágenes en 1 solo PDF</span>
+                            <input type="checkbox" id="chkMergeImagesPdf" checked class="accent-emerald-500 w-4 h-4 cursor-pointer">
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="text-[11px] text-slate-300">Empaquetar múltiples en .ZIP</span>
+                            <input type="checkbox" id="chkAutoZip" checked class="accent-emerald-500 w-4 h-4 cursor-pointer">
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="text-[11px] text-slate-300">Guardar captura en Descargas al frenar</span>
+                            <input type="checkbox" id="chkAutoSaveCapture" checked class="accent-emerald-500 w-4 h-4 cursor-pointer">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Motor de Transcripción Opcional (Gemini Free Tier + Respaldo Offline) -->
+                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Motor Transcripción</span>
+                        <span id="geminiKeyStatusBadge" class="text-[9px] font-semibold bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full border border-slate-700">Modo Offline</span>
+                    </div>
+                    <div class="relative flex items-center space-x-1.5">
+                        <input type="password" id="inputGeminiApiKey" placeholder="API Key Gemini Free Tier (opcional)" oninput="saveGeminiApiKey(this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500 select-text">
+                        <button type="button" onclick="toggleGeminiKeyVisibility()" class="bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 px-2.5 py-1.5 rounded-xl border border-slate-700 text-xs cursor-pointer" title="Mostrar / Ocultar clave">
+                            <i id="iconToggleGeminiKey" class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
+                    <p class="text-[10px] text-slate-400 leading-snug">Si hay internet y clave cargada, transcribe con Gemini (calidad NotebookLM). Vacío o sin red usa Whisper Small local.</p>
+                </div>
+            </div>
+
+            <!-- Nota de privacidad -->
+            <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-2.5 text-[10px] text-slate-400 flex items-center space-x-2">
+                <i class="fa-solid fa-shield-halved text-emerald-400 text-sm shrink-0"></i>
+                <span id="privacyFooterNote">Procesamiento local en tu PC. Ningún archivo ni audio sale a servidores externos sin clave API.</span>
+            </div>
+        </aside>
+
+        <!-- Área Central: Zona de Anillo Único -->
+        <main id="radialWorkspace" class="flex-1 checkerboard flex flex-col overflow-hidden relative">
+            
+            <!-- Contenedor Flexible del Anillo Radial (Siempre centrado) -->
+            <div id="radialCanvasArea" class="flex-1 flex items-center justify-center min-h-0 relative">
+                
+                <!-- Anillo Circular (480x480) -->
+                <div id="radialWheelContainer" class="relative w-[480px] h-[480px] shrink-0">
+                    
+                    <!-- Órbitas concéntricas exactas al centro (240, 240) -->
+                    <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[380px] h-[380px] rounded-full border border-dashed border-slate-700/80 pointer-events-none"></div>
+                    <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[270px] h-[270px] rounded-full border border-emerald-500/20 pointer-events-none"></div>
+
+                    <!-- Pétalos / Nodos del Anillo Único -->
+                    <div id="radialNodesLayer" class="absolute inset-0"></div>
+
+                    <!-- Núcleo Central de Suelta (Drop Zone) exactamente en (50%, 50%) -->
+                    <div id="dropCore" class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-44 h-44 rounded-full bg-slate-900/95 border-2 border-dashed border-slate-600 hover:border-emerald-400 shadow-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer transition-all group">
+                        <div id="coreIconBox" class="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-400 group-hover:scale-110 transition flex items-center justify-center text-xl mb-1.5 border border-emerald-500/30 pointer-events-none">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                        </div>
+                        <h2 id="coreTitle" class="text-xs font-bold text-white leading-snug pointer-events-none">Suelta archivos aquí</h2>
+                        <p id="coreSubtitle" class="text-[10px] text-slate-400 mt-1 leading-tight pointer-events-none">o haz clic para elegir</p>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Barra inferior de estado / progreso -->
+            <div id="statusToast" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-30 bg-slate-900 border border-emerald-500/40 text-slate-100 px-5 py-2.5 rounded-2xl shadow-2xl flex items-center space-x-3 text-xs">
+                <i id="statusToastIcon" class="fa-solid fa-circle-notch fa-spin text-emerald-400"></i>
+                <span id="statusToastText">Procesando archivos...</span>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Input de archivo visible para el DOM pero oculto visualmente de forma segura -->
+    <input type="file" id="filePickerInput" multiple style="position: absolute; left: -9999px; opacity: 0; pointer-events: none;">
+
+    <script>
+        let loadedFiles = [];
+        let ringRotationOffset = 0;
+        let isDraggingRing = false;
+        let dragStartAngle = 0;
+        let dragInitialOffset = 0;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let dragMoved = false;
+
+        let deferredInstallPrompt = null;
+
+        // Variables de grabación
+        let screenMediaRecorder = null;
+        let screenRecordedChunks = [];
+        let screenWithMic = true;
+        let screenWithSystemAudio = true;
+        let audioMediaRecorder = null;
+        let audioRecordedChunks = [];
+
+        // --- GESTIÓN DE API KEY GEMINI FREE TIER (OPCIONAL) ---
+        const GEMINI_KEY_STORAGE = 'irujo_gemini_api_key';
+
+        function initGeminiApiKeyUI() {
+            const saved = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+            const input = document.getElementById('inputGeminiApiKey');
+            if (input) input.value = saved;
+            updateGeminiBadge(saved);
+        }
+
+        function saveGeminiApiKey(val) {
+            const trimmed = (val || '').trim();
+            if (trimmed) {
+                localStorage.setItem(GEMINI_KEY_STORAGE, trimmed);
+            } else {
+                localStorage.removeItem(GEMINI_KEY_STORAGE);
+            }
+            updateGeminiBadge(trimmed);
+        }
+
+        function updateGeminiBadge(key) {
+            const badge = document.getElementById('geminiKeyStatusBadge');
+            const note = document.getElementById('privacyFooterNote');
+            if (!badge) return;
+            if (key) {
+                badge.innerText = 'Gemini + Offline';
+                badge.className = 'text-[9px] font-semibold bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/30';
+                if (note) note.innerText = 'Modo híbrido activo: transcripción con Gemini si hay red, respaldo local sin conexión.';
+            } else {
+                badge.innerText = 'Modo Offline';
+                badge.className = 'text-[9px] font-semibold bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full border border-slate-700';
+                if (note) note.innerText = 'Procesamiento local en tu PC. Ningún archivo ni audio sale a servidores externos sin clave API.';
+            }
+        }
+
+        function toggleGeminiKeyVisibility() {
+            const input = document.getElementById('inputGeminiApiKey');
+            const icon = document.getElementById('iconToggleGeminiKey');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'fa-solid fa-eye-slash';
+            } else {
+                input.type = 'password';
+                icon.className = 'fa-solid fa-eye';
+            }
+        }
+
+        async function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const dataUrl = reader.result || '';
+                    const base64 = dataUrl.split(',')[1] || '';
+                    resolve(base64);
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function guessMediaMimeType(file) {
+            if (file.type && file.type.length > 0) return file.type;
+            const ext = getFileExtension(file.name);
+            const map = {
+                mp3: 'audio/mp3',
+                wav: 'audio/wav',
+                ogg: 'audio/ogg',
+                opus: 'audio/ogg',
+                m4a: 'audio/mp4',
+                aac: 'audio/aac',
+                flac: 'audio/flac',
+                mp4: 'video/mp4',
+                webm: 'video/webm',
+                mov: 'video/quicktime',
+                avi: 'video/x-msvideo',
+                mkv: 'video/x-matroska'
+            };
+            return map[ext] || 'audio/mp3';
+        }
+
+        async function transcribeWithGeminiFreeTier(file, apiKey, onProgress) {
+            if (onProgress) onProgress(`Transcribiendo "${file.name}" con Google Gemini (Free Tier)...`);
+            const base64Data = await fileToBase64(file);
+            const mimeType = guessMediaMimeType(file);
+
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const payload = {
+                contents: [
+                    {
+                        parts: [
+                            {
+                                text: "Actuá como un transcriptor judicial profesional en Argentina. Transcribí de forma literal, fiel y completa el siguiente audio o video en español rioplatense, respetando modismos locales, nombres propios, puntuación natural y separando por intervenciones o hablantes cuando corresponda. Devolvé únicamente la transcripción limpia, sin comentarios introductorios ni aclaraciones."
+                            },
+                            {
+                                inline_data: {
+                                    mime_type: mimeType,
+                                    data: base64Data
+                                }
+                            }
+                        ]
+                    }
+                ],
+                generationConfig: {
+                    temperature: 0.1
+                }
+            };
+
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                const errText = await response.text().catch(() => '');
+                throw new Error(`Gemini API HTTP ${response.status}: ${errText}`);
+            }
+
+            const result = await response.json();
+            const text = result?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
+            if (!text) {
+                throw new Error("Respuesta vacía de Gemini API.");
+            }
+            return text;
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const btn = document.getElementById('btnInstallPwa');
+            if (btn) btn.classList.remove('hidden');
+        });
+
+        async function triggerPwaInstallPrompt() {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+            document.getElementById('btnInstallPwa').classList.add('hidden');
+        }
+
+        // --- CATÁLOGO DE DESTINOS REALES ---
+        const ALL_TARGETS = [
+            { id: 'pdf', label: 'a PDF', ext: 'pdf', icon: 'fa-file-pdf', color: 'text-rose-400', bg: 'hover:border-rose-400' },
+            { id: 'jpg', label: 'a JPG', ext: 'jpg', icon: 'fa-file-image', color: 'text-amber-400', bg: 'hover:border-amber-400' },
+            { id: 'png', label: 'a PNG', ext: 'png', icon: 'fa-image', color: 'text-sky-400', bg: 'hover:border-sky-400' },
+            { id: 'txt', label: 'a TXT', ext: 'txt', icon: 'fa-file-lines', color: 'text-slate-300', bg: 'hover:border-slate-300' },
+            { id: 'doc', label: 'a DOC', ext: 'doc', icon: 'fa-file-word', color: 'text-blue-400', bg: 'hover:border-blue-400' },
+            { id: 'ppt', label: 'a PPT', ext: 'ppt', icon: 'fa-file-powerpoint', color: 'text-orange-400', bg: 'hover:border-orange-400' },
+            { id: 'html', label: 'a HTML', ext: 'html', icon: 'fa-globe', color: 'text-cyan-400', bg: 'hover:border-cyan-400' },
+            { id: 'xls', label: 'a XLS', ext: 'xls', icon: 'fa-file-excel', color: 'text-emerald-400', bg: 'hover:border-emerald-400' },
+            { id: 'mp4', label: 'a MP4', ext: 'mp4', icon: 'fa-file-video', color: 'text-purple-400', bg: 'hover:border-purple-400' },
+            { id: 'flv', label: 'a FLV', ext: 'flv', icon: 'fa-film', color: 'text-rose-400', bg: 'hover:border-rose-400' },
+            { id: 'avi', label: 'a AVI', ext: 'avi', icon: 'fa-video', color: 'text-indigo-400', bg: 'hover:border-indigo-400' },
+            { id: 'mp3', label: 'a MP3', ext: 'mp3', icon: 'fa-file-audio', color: 'text-emerald-400', bg: 'hover:border-emerald-400' },
+            { id: 'gif', label: 'a GIF', ext: 'gif', icon: 'fa-photo-film', color: 'text-amber-400', bg: 'hover:border-amber-400' },
+            { id: 'zip_pack', label: 'a ZIP', ext: 'zip', icon: 'fa-file-zipper', color: 'text-purple-400', bg: 'hover:border-purple-400' }
+        ];
+
+        function getFileExtension(filename) {
+            const parts = filename.split('.');
+            return parts.length > 1 ? parts.pop().toLowerCase() : '';
+        }
+
+        function getBaseName(filename) {
+            return filename.replace(/\.[^/.]+$/, "");
+        }
+
+        function classifyFileExtension(ext) {
+            if (['mp4', 'webm', 'mov', 'avi', 'mkv', 'flv', 'wmv'].includes(ext)) return 'video';
+            if (['mp3', 'wav', 'ogg', 'opus', 'm4a', 'aac', 'flac'].includes(ext)) return 'audio';
+            if (ext === 'pdf') return 'pdf';
+            if (['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'svg'].includes(ext)) return 'image';
+            if (['doc', 'docx', 'odt', 'rtf'].includes(ext)) return 'word';
+            if (['xls', 'xlsx', 'ods', 'csv'].includes(ext)) return 'excel';
+            if (['txt', 'md', 'json', 'html'].includes(ext)) return 'text';
+            return 'other';
+        }
+
+        function getRealTargetsForLoadedFiles() {
+            if (loadedFiles.length === 0) return ALL_TARGETS;
+
+            const types = new Set(loadedFiles.map(f => classifyFileExtension(getFileExtension(f.name))));
+            let allowedIds = new Set(['zip_pack']);
+
+            types.forEach(t => {
+                if (t === 'video') {
+                    ['mp3', 'mp4', 'flv', 'avi', 'gif', 'txt', 'doc'].forEach(id => allowedIds.add(id));
+                } else if (t === 'audio') {
+                    ['mp3', 'txt', 'doc'].forEach(id => allowedIds.add(id));
+                } else if (t === 'pdf') {
+                    ['jpg', 'png', 'txt', 'doc', 'html', 'ppt'].forEach(id => allowedIds.add(id));
+                } else if (t === 'image') {
+                    ['pdf', 'jpg', 'png', 'ppt'].forEach(id => allowedIds.add(id));
+                } else if (t === 'word') {
+                    ['txt', 'html'].forEach(id => allowedIds.add(id));
+                } else if (t === 'excel') {
+                    ['xls', 'txt', 'html'].forEach(id => allowedIds.add(id));
+                } else if (t === 'text') {
+                    ['doc', 'html', 'txt', 'ppt'].forEach(id => allowedIds.add(id));
+                }
+            });
+
+            return ALL_TARGETS.filter(target => allowedIds.has(target.id));
+        }
+
+        document.getElementById('radialWorkspace').addEventListener('wheel', (e) => {
+            e.preventDefault();
+            ringRotationOffset += e.deltaY * 0.003;
+            renderRadialRing();
+        }, { passive: false });
+
+        function getPointerAngleFromCenter(clientX, clientY) {
+            const container = document.getElementById('radialWheelContainer');
+            const rect = container.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            return Math.atan2(clientY - cy, clientX - cx);
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDraggingRing) return;
+            const distPx = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY);
+            if (distPx > 8) {
+                dragMoved = true;
+                const currentAngle = getPointerAngleFromCenter(e.clientX, e.clientY);
+                const delta = currentAngle - dragStartAngle;
+                ringRotationOffset = dragInitialOffset + delta;
+                renderRadialRing();
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (isDraggingRing) {
+                isDraggingRing = false;
+                setTimeout(() => { dragMoved = false; }, 60);
+            }
+        });
+
+        function renderRadialRing() {
+            const layer = document.getElementById('radialNodesLayer');
+            layer.innerHTML = '';
+
+            let activeTargets = getRealTargetsForLoadedFiles();
+
+            const total = activeTargets.length;
+            const radius = 190;
+            const centerX = 240;
+            const centerY = 240;
+
+            activeTargets.forEach((target, idx) => {
+                const angle = (idx / total) * (2 * Math.PI) - Math.PI / 2 + ringRotationOffset;
+                const x = centerX + radius * Math.cos(angle);
+                const y = centerY + radius * Math.sin(angle);
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.style.left = `${x}px`;
+                btn.style.top = `${y}px`;
+                btn.className = `absolute -translate-x-1/2 -translate-y-1/2 w-20 h-20 rounded-full bg-slate-900/95 border-2 border-slate-700 ${target.bg} shadow-xl flex flex-col items-center justify-center p-1.5 transition-transform hover:scale-110 cursor-pointer active:scale-95 group z-20`;
+                btn.title = `Clic para convertir ${target.label}`;
+                
+                btn.innerHTML = `
+                    <i class="fa-solid ${target.icon} text-lg ${target.color} group-hover:scale-110 transition mb-1 pointer-events-none"></i>
+                    <span class="text-[10px] font-bold text-slate-200 leading-tight text-center pointer-events-none">${target.label}</span>
+                `;
+
+                btn.onmousedown = (e) => {
+                    if (e.button !== 0) return;
+                    e.stopPropagation();
+                    isDraggingRing = true;
+                    dragMoved = false;
+                    dragStartX = e.clientX;
+                    dragStartY = e.clientY;
+                    dragStartAngle = getPointerAngleFromCenter(e.clientX, e.clientY);
+                    dragInitialOffset = ringRotationOffset;
+                };
+
+                btn.onclick = async (e) => {
+                    e.stopPropagation();
+                    if (dragMoved) return;
+                    if (loadedFiles.length === 0) {
+                        triggerFilePicker();
+                    } else {
+                        await executeConversion(target.id);
+                    }
+                };
+
+                btn.ondragover = (e) => {
+                    e.preventDefault();
+                    btn.classList.add('scale-115', 'border-emerald-400', 'bg-slate-800');
+                };
+                btn.ondragleave = () => {
+                    btn.classList.remove('scale-115', 'border-emerald-400', 'bg-slate-800');
+                };
+                btn.ondrop = async (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    btn.classList.remove('scale-115', 'border-emerald-400', 'bg-slate-800');
+                    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                        addFilesToBatch(e.dataTransfer.files);
+                        await executeConversion(target.id);
+                    } else if (loadedFiles.length > 0) {
+                        await executeConversion(target.id);
+                    }
+                };
+
+                layer.appendChild(btn);
+            });
+        }
+
+        function triggerFilePicker() {
+            const inp = document.getElementById('filePickerInput');
+            if (inp) {
+                inp.value = '';
+                inp.click();
+            }
+        }
+
+        document.getElementById('dropCore').addEventListener('click', (e) => {
+            e.stopPropagation();
+            triggerFilePicker();
+        });
+
+        document.getElementById('filePickerInput').addEventListener('change', (e) => {
+            if (e.target.files && e.target.files.length > 0) {
+                addFilesToBatch(e.target.files);
+            }
+        });
+
+        const dropCore = document.getElementById('dropCore');
+        const radialWorkspace = document.getElementById('radialWorkspace');
+
+        radialWorkspace.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropCore.classList.add('border-emerald-400', 'bg-slate-800/90', 'scale-105');
+        });
+        radialWorkspace.addEventListener('dragleave', () => {
+            dropCore.classList.remove('border-emerald-400', 'bg-slate-800/90', 'scale-105');
+        });
+        radialWorkspace.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropCore.classList.remove('border-emerald-400', 'bg-slate-800/90', 'scale-105');
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                addFilesToBatch(e.dataTransfer.files);
+            }
+        });
+
+        function addFilesToBatch(fileList) {
+            const arr = Array.from(fileList);
+            arr.forEach(f => {
+                if (!loadedFiles.some(existing => existing.name === f.name && existing.size === f.size)) {
+                    loadedFiles.push(f);
+                }
+            });
+            updateBatchUI();
+            renderRadialRing();
+        }
+
+        function removeFileFromBatch(index) {
+            loadedFiles.splice(index, 1);
+            updateBatchUI();
+            renderRadialRing();
+        }
+
+        function clearBatch() {
+            loadedFiles = [];
+            updateBatchUI();
+            renderRadialRing();
+        }
+
+        function updateBatchUI() {
+            const badge = document.getElementById('batchCountBadge');
+            const listEl = document.getElementById('batchFileList');
+            const coreTitle = document.getElementById('coreTitle');
+            const coreSub = document.getElementById('coreSubtitle');
+            const coreIcon = document.getElementById('coreIconBox');
+
+            badge.innerText = `${loadedFiles.length} archivo(s)`;
+
+            if (loadedFiles.length === 0) {
+                listEl.innerHTML = `<p class="text-[11px] text-slate-500 italic py-2 text-center">Arrastra archivos al centro o haz clic para cargar.</p>`;
+                coreTitle.innerText = "Suelta archivos aquí";
+                coreSub.innerText = "o haz clic para elegir";
+                coreIcon.className = "w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-400 group-hover:scale-110 transition flex items-center justify-center text-xl mb-1.5 border border-emerald-500/30";
+                coreIcon.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i>`;
+                return;
+            }
+
+            coreTitle.innerText = `${loadedFiles.length} archivo(s) listos`;
+            coreSub.innerText = "Haz clic en el formato del anillo";
+            coreIcon.className = "w-11 h-11 rounded-2xl bg-emerald-500/25 text-emerald-300 transition flex items-center justify-center text-xl mb-1.5 border border-emerald-400/50";
+            coreIcon.innerHTML = `<i class="fa-solid fa-check-double"></i>`;
+
+            listEl.innerHTML = loadedFiles.map((f, i) => {
+                const sizeKb = (f.size / 1024).toFixed(1) + ' KB';
+                return `
+                    <div class="flex items-center justify-between bg-slate-900 border border-slate-800 px-2.5 py-1.5 rounded-lg">
+                        <div class="min-w-0 flex-1 pr-2">
+                            <p class="text-[11px] font-medium text-slate-200 truncate" title="${f.name}">${f.name}</p>
+                            <span class="text-[9px] text-slate-500 font-mono">${sizeKb}</span>
+                        </div>
+                        <button onclick="removeFileFromBatch(${i})" class="text-slate-500 hover:text-red-400 text-xs cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function showStatus(text, isDone = false) {
+            const toast = document.getElementById('statusToast');
+            const icon = document.getElementById('statusToastIcon');
+            const txt = document.getElementById('statusToastText');
+            toast.classList.remove('hidden');
+            txt.innerText = text;
+            if (isDone) {
+                icon.className = "fa-solid fa-circle-check text-emerald-400";
+                setTimeout(() => toast.classList.add('hidden'), 3500);
+            } else {
+                icon.className = "fa-solid fa-circle-notch fa-spin text-emerald-400";
+            }
+        }
+
+        function triggerDownloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+        }
+
+        // --- OPCIONES DE GRABACIÓN DE PANTALLA ---
+        function setScreenMicOption(enabled) {
+            screenWithMic = enabled;
+            const onBtn = document.getElementById('optMicOn');
+            const offBtn = document.getElementById('optMicOff');
+            const activeCls = "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-emerald-600/25 border border-emerald-500 text-emerald-200 cursor-pointer transition";
+            const inactiveCls = "py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-950 border border-slate-700 text-slate-400 hover:text-slate-200 cursor-pointer transition";
+            onBtn.className = enabled ? activeCls : inactiveCls;
+            offBtn.className = !enabled ? activeCls : inactiveCls;
+        }
+
+        function setScreenSysAudioOption(enabled) {
+            screenWithSystemAudio = enabled;
+            const onBtn = document.getElementById('optSysAudioOn');
+            const offBtn = document.getElementById('optSysAudioOff');
+            const activeCls = "py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-emerald-600/25 border border-emerald-500 text-emerald-200 cursor-pointer transition";
+            const inactiveCls = "py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-950 border border-slate-700 text-slate-400 hover:text-slate-200 cursor-pointer transition";
+            onBtn.className = enabled ? activeCls : inactiveCls;
+            offBtn.className = !enabled ? activeCls : inactiveCls;
+        }
+
+        function closeScreenRecordOptions() {
+            document.getElementById('screenRecordOptionsPanel').classList.add('hidden');
+        }
+
+        function handleScreenRecordButtonClick() {
+            if (screenMediaRecorder && screenMediaRecorder.state === 'recording') {
+                screenMediaRecorder.stop();
+                return;
+            }
+            const panel = document.getElementById('screenRecordOptionsPanel');
+            panel.classList.toggle('hidden');
+        }
+
+        async function startScreenRecordingWithOptions() {
+            closeScreenRecordOptions();
+            const btn = document.getElementById('btnScreenRecord');
+            const icon = document.getElementById('iconScreenRecord');
+            const txt = document.getElementById('textScreenRecord');
+
+            try {
+                // Resolución limitada a 720p (1280x720) y 24 fps para peso liviano en WhatsApp
+                const displayStream = await navigator.mediaDevices.getDisplayMedia({
+                    video: {
+                        width: { ideal: 1280, max: 1280 },
+                        height: { ideal: 720, max: 720 },
+                        frameRate: { ideal: 24, max: 24 }
+                    },
+                    audio: screenWithSystemAudio ? {
+                        echoCancellation: false,
+                        noiseSuppression: false,
+                        autoGainControl: false
+                    } : false,
+                    systemAudio: screenWithSystemAudio ? "include" : "exclude"
+                });
+
+                let finalStream = displayStream;
+                let micStream = null;
+                let audioCtx = null;
+
+                const hasSystemAudioTrack = screenWithSystemAudio && displayStream.getAudioTracks().length > 0;
+
+                if (screenWithMic) {
+                    try {
+                        micStream = await navigator.mediaDevices.getUserMedia({
+                            audio: {
+                                echoCancellation: true,
+                                noiseSuppression: true,
+                                autoGainControl: false,
+                                sampleRate: 44100,
+                                channelCount: 1
+                            }
+                        });
+
+                        if (hasSystemAudioTrack) {
+                            audioCtx = new (window.AudioContext || window.webkitAudioContext)({
+                                sampleRate: 44100,
+                                latencyHint: 'playback'
+                            });
+                            if (audioCtx.state === 'suspended') {
+                                await audioCtx.resume();
+                            }
+                            const dest = audioCtx.createMediaStreamDestination();
+
+                            const sysSource = audioCtx.createMediaStreamSource(
+                                new MediaStream(displayStream.getAudioTracks())
+                            );
+                            const micSource = audioCtx.createMediaStreamSource(micStream);
+
+                            sysSource.connect(dest);
+                            micSource.connect(dest);
+
+                            finalStream = new MediaStream([
+                                ...displayStream.getVideoTracks(),
+                                ...dest.stream.getAudioTracks()
+                            ]);
+                        } else {
+                            // Ruta directa sin puente AudioContext cuando no hay audio del sistema activo
+                            finalStream = new MediaStream([
+                                ...displayStream.getVideoTracks(),
+                                ...micStream.getAudioTracks()
+                            ]);
+                        }
+                    } catch (_) {
+                        // Si no hay micrófono disponible, continúa con las pistas disponibles
+                    }
+                } else if (!hasSystemAudioTrack) {
+                    finalStream = new MediaStream([...displayStream.getVideoTracks()]);
+                }
+
+                screenRecordedChunks = [];
+
+                // Prioridad en MP4 H.264 + AAC para reproducción directa en WhatsApp Web y celulares
+                const preferredMimes = [
+                    'video/mp4;codecs=avc1,mp4a.40.2',
+                    'video/mp4',
+                    'video/webm;codecs=vp8,opus',
+                    'video/webm'
+                ];
+                const mimeType = preferredMimes.find(m => MediaRecorder.isTypeSupported(m)) || 'video/webm';
+                const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+
+                screenMediaRecorder = new MediaRecorder(finalStream, {
+                    mimeType,
+                    audioBitsPerSecond: 96000,
+                    videoBitsPerSecond: 1000000
+                });
+
+                screenMediaRecorder.ondataavailable = e => {
+                    if (e.data && e.data.size > 0) screenRecordedChunks.push(e.data);
+                };
+
+                screenMediaRecorder.onstop = () => {
+                    finalStream.getTracks().forEach(t => t.stop());
+                    displayStream.getTracks().forEach(t => t.stop());
+                    if (micStream) micStream.getTracks().forEach(t => t.stop());
+                    if (audioCtx && audioCtx.state !== 'closed') audioCtx.close();
+
+                    const blob = new Blob(screenRecordedChunks, { type: mimeType });
+                    const timestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+                    const fileName = `Captura_Pantalla_${timestamp}.${ext}`;
+                    const fileObj = new File([blob], fileName, { type: mimeType });
+
+                    addFilesToBatch([fileObj]);
+                    if (document.getElementById('chkAutoSaveCapture').checked) {
+                        triggerDownloadBlob(blob, fileName);
+                    }
+
+                    btn.className = "bg-slate-800 hover:bg-emerald-900/50 text-emerald-300 border border-emerald-500/30 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center space-x-2 shadow";
+                    icon.className = "fa-solid fa-record-vinyl text-emerald-400";
+                    txt.innerText = "Grabar Pantalla";
+                    showStatus(`Captura 720p lista (${ext.toUpperCase()}): ${fileName}`, true);
+                };
+
+                displayStream.getVideoTracks()[0].onended = () => {
+                    if (screenMediaRecorder && screenMediaRecorder.state === 'recording') {
+                        screenMediaRecorder.stop();
+                    }
+                };
+
+                screenMediaRecorder.start(1000);
+                btn.className = "bg-red-950 hover:bg-red-900 text-red-200 border border-red-500 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center space-x-2 shadow-lg animate-pulse";
+                icon.className = "fa-solid fa-stop text-red-400";
+                txt.innerText = "Detener Captura";
+                showStatus(`Grabando pantalla 720p (${ext.toUpperCase()})...`);
+            } catch (err) {
+                console.log("Captura cancelada", err);
+            }
+        }
+
+        async function toggleAudioRecording() {
+            const btn = document.getElementById('btnAudioRecord');
+            const icon = document.getElementById('iconAudioRecord');
+            const txt = document.getElementById('textAudioRecord');
+
+            if (audioMediaRecorder && audioMediaRecorder.state === 'recording') {
+                audioMediaRecorder.stop();
+                return;
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: false,
+                        sampleRate: 44100,
+                        channelCount: 1
+                    }
+                });
+                audioRecordedChunks = [];
+                audioMediaRecorder = new MediaRecorder(stream, { audioBitsPerSecond: 128000 });
+
+                audioMediaRecorder.ondataavailable = e => {
+                    if (e.data && e.data.size > 0) audioRecordedChunks.push(e.data);
+                };
+
+                audioMediaRecorder.onstop = () => {
+                    stream.getTracks().forEach(t => t.stop());
+                    const blob = new Blob(audioRecordedChunks, { type: 'audio/webm' });
+                    const timestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+                    const fileName = `Grabacion_Audio_${timestamp}.mp3`;
+                    const fileObj = new File([blob], fileName, { type: 'audio/mp3' });
+
+                    addFilesToBatch([fileObj]);
+                    if (document.getElementById('chkAutoSaveCapture').checked) {
+                        triggerDownloadBlob(blob, fileName);
+                    }
+
+                    btn.className = "bg-slate-800 hover:bg-emerald-900/50 text-emerald-300 border border-emerald-500/30 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center space-x-2 shadow";
+                    icon.className = "fa-solid fa-microphone text-emerald-400";
+                    txt.innerText = "Grabar Audio";
+                    showStatus(`Audio listo en mesa: ${fileName}`, true);
+                };
+
+                audioMediaRecorder.start(1000);
+                btn.className = "bg-red-950 hover:bg-red-900 text-red-200 border border-red-500 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center space-x-2 shadow-lg animate-pulse";
+                icon.className = "fa-solid fa-stop text-red-400";
+                txt.innerText = "Detener Audio";
+                showStatus("Grabando nota de voz / audio...");
+            } catch (err) {
+                alert("No se pudo acceder al micrófono.");
+            }
+        }
+
+        // --- DECODIFICACIÓN DE AUDIO A 16kHz MONO PARA TRANSCRIPCIÓN WHISPER LOCAL ---
+        async function decodeMediaTo16kMono(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+            const decoded = await audioCtx.decodeAudioData(arrayBuffer);
+            const offlineCtx = new OfflineAudioContext(1, Math.ceil(decoded.duration * 16000), 16000);
+            const source = offlineCtx.createBufferSource();
+            source.buffer = decoded;
+            source.connect(offlineCtx.destination);
+            source.start(0);
+            const rendered = await offlineCtx.startRendering();
+            return rendered.getChannelData(0);
+        }
+
+        // --- MOTORES LOCALES DE CONVERSIÓN ---
+
+        async function executeConversion(targetId) {
+            if (loadedFiles.length === 0) return;
+            showStatus(`Convirtiendo (${targetId.toUpperCase()})...`);
+
+            const quality = parseInt(document.getElementById('rangeQuality').value) / 100;
+            const dpiScale = parseFloat(document.getElementById('selectDpi').value);
+            const mergeImages = document.getElementById('chkMergeImagesPdf').checked;
+            const autoZip = document.getElementById('chkAutoZip').checked;
+
+            try {
+                let generatedOutputs = [];
+
+                if (targetId === 'zip_pack') {
+                    const zip = new JSZip();
+                    for (let f of loadedFiles) {
+                        zip.file(f.name, await f.arrayBuffer());
+                    }
+                    const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+                    const base = getBaseName(loadedFiles[0].name);
+                    generatedOutputs.push({ name: `${base} (comprimido).zip`, blob: zipBlob });
+                }
+                else if (targetId === 'pdf' && loadedFiles.every(f => classifyFileExtension(getFileExtension(f.name)) === 'image')) {
+                    const { PDFDocument } = PDFLib;
+                    if (mergeImages) {
+                        const pdfDoc = await PDFDocument.create();
+                        for (let f of loadedFiles) {
+                            const imgBitmap = await createImageBitmap(f);
+                            const canvas = document.createElement('canvas');
+                            canvas.width = imgBitmap.width;
+                            canvas.height = imgBitmap.height;
+                            canvas.getContext('2d').drawImage(imgBitmap, 0, 0);
+                            const jpgUrl = canvas.toDataURL('image/jpeg', quality);
+                            const jpgBytes = await fetch(jpgUrl).then(r => r.arrayBuffer());
+                            const embedded = await pdfDoc.embedJpg(jpgBytes);
+                            const page = pdfDoc.addPage([imgBitmap.width, imgBitmap.height]);
+                            page.drawImage(embedded, { x: 0, y: 0, width: imgBitmap.width, height: imgBitmap.height });
+                        }
+                        const outBytes = await pdfDoc.save({ useObjectStreams: true });
+                        generatedOutputs.push({ name: `${getBaseName(loadedFiles[0].name)} (convertido).pdf`, blob: new Blob([outBytes], { type: 'application/pdf' }) });
+                    } else {
+                        for (let f of loadedFiles) {
+                            const pdfDoc = await PDFDocument.create();
+                            const imgBitmap = await createImageBitmap(f);
+                            const canvas = document.createElement('canvas');
+                            canvas.width = imgBitmap.width;
+                            canvas.height = imgBitmap.height;
+                            canvas.getContext('2d').drawImage(imgBitmap, 0, 0);
+                            const jpgUrl = canvas.toDataURL('image/jpeg', quality);
+                            const jpgBytes = await fetch(jpgUrl).then(r => r.arrayBuffer());
+                            const embedded = await pdfDoc.embedJpg(jpgBytes);
+                            const page = pdfDoc.addPage([imgBitmap.width, imgBitmap.height]);
+                            page.drawImage(embedded, { x: 0, y: 0, width: imgBitmap.width, height: imgBitmap.height });
+                            const outBytes = await pdfDoc.save({ useObjectStreams: true });
+                            generatedOutputs.push({ name: `${getBaseName(f.name)}.pdf`, blob: new Blob([outBytes], { type: 'application/pdf' }) });
+                        }
+                    }
+                }
+                else if (targetId === 'ppt') {
+                    const pptx = new PptxGenJS();
+                    pptx.layout = 'LAYOUT_WIDE';
+
+                    for (let f of loadedFiles) {
+                        const ext = getFileExtension(f.name);
+                        if (classifyFileExtension(ext) === 'image') {
+                            const dataUrl = await new Promise(res => {
+                                const reader = new FileReader();
+                                reader.onload = () => res(reader.result);
+                                reader.readAsDataURL(f);
+                            });
+                            const slide = pptx.addSlide();
+                            slide.addImage({ data: dataUrl, x: 0.5, y: 0.4, w: 12.3, h: 6.7, sizing: { type: 'contain', w: 12.3, h: 6.7 } });
+                        } else if (ext === 'pdf') {
+                            const bytes = await f.arrayBuffer();
+                            const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+                            for (let p = 1; p <= pdf.numPages; p++) {
+                                const page = await pdf.getPage(p);
+                                const vp = page.getViewport({ scale: 1.5 });
+                                const canvas = document.createElement('canvas');
+                                canvas.width = vp.width;
+                                canvas.height = vp.height;
+                                await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+                                const imgData = canvas.toDataURL('image/jpeg', quality);
+                                const slide = pptx.addSlide();
+                                slide.addImage({ data: imgData, x: 0.5, y: 0.4, w: 12.3, h: 6.7, sizing: { type: 'contain', w: 12.3, h: 6.7 } });
+                            }
+                        } else {
+                            const txt = await f.text();
+                            const chunks = txt.match(/[\s\S]{1,1200}/g) || [txt];
+                            chunks.forEach(chunk => {
+                                const slide = pptx.addSlide();
+                                slide.addText(chunk, { x: 0.7, y: 0.6, w: 11.9, h: 6.2, fontSize: 16, color: '1E293B', valign: 'top' });
+                            });
+                        }
+                    }
+                    const pptBlob = await pptx.write({ outputType: 'blob' });
+                    const base = getBaseName(loadedFiles[0].name);
+                    generatedOutputs.push({ name: `${base}.pptx`, blob: pptBlob });
+                }
+                // --- MULTIMEDIA Y TRANSCRIPCIÓN ---
+                else if (['mp4', 'flv', 'avi', 'mp3', 'gif'].includes(targetId)) {
+                    for (let f of loadedFiles) {
+                        const base = getBaseName(f.name);
+                        const fileType = classifyFileExtension(getFileExtension(f.name));
+
+                        if (targetId === 'mp3' && (fileType === 'video' || fileType === 'audio')) {
+                            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                            const arrayBuffer = await f.arrayBuffer();
+                            try {
+                                const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+                                const wavBlob = audioBufferToWavBlob(audioBuffer);
+                                generatedOutputs.push({ name: `${base}_audio.mp3`, blob: wavBlob });
+                            } catch (e) {
+                                const vidUrl = URL.createObjectURL(f);
+                                const video = document.createElement('video');
+                                video.src = vidUrl;
+                                video.muted = false;
+                                await new Promise(r => video.onloadedmetadata = r);
+                                const stream = video.captureStream ? video.captureStream() : (video.mozCaptureStream ? video.mozCaptureStream() : null);
+                                if (stream) {
+                                    const recorder = new MediaRecorder(stream);
+                                    let chunks = [];
+                                    recorder.ondataavailable = ev => chunks.push(ev.data);
+                                    const recordedBlob = await new Promise(resolve => {
+                                        recorder.onstop = () => resolve(new Blob(chunks, { type: 'audio/mp3' }));
+                                        recorder.start();
+                                        video.play();
+                                        video.onended = () => recorder.stop();
+                                        setTimeout(() => { if (recorder.state === 'recording') { video.pause(); recorder.stop(); } }, (video.duration || 5) * 1000);
+                                    });
+                                    generatedOutputs.push({ name: `${base}_audio.mp3`, blob: recordedBlob });
+                                }
+                            }
+                        } else if (['mp4', 'flv', 'avi'].includes(targetId) && fileType === 'video') {
+                            const vidUrl = URL.createObjectURL(f);
+                            const video = document.createElement('video');
+                            video.src = vidUrl;
+                            video.muted = true;
+                            await new Promise(r => video.onloadedmetadata = r);
+                            const stream = video.captureStream ? video.captureStream() : null;
+                            if (stream && MediaRecorder.isTypeSupported(`video/${targetId}`)) {
+                                const recorder = new MediaRecorder(stream, { mimeType: `video/${targetId}` });
+                                let chunks = [];
+                                recorder.ondataavailable = ev => chunks.push(ev.data);
+                                const recBlob = await new Promise(resolve => {
+                                    recorder.onstop = () => resolve(new Blob(chunks, { type: `video/${targetId}` }));
+                                    recorder.start();
+                                    video.play();
+                                    video.onended = () => recorder.stop();
+                                    setTimeout(() => { if (recorder.state === 'recording') { video.pause(); recorder.stop(); } }, Math.min(video.duration || 5, 15) * 1000);
+                                });
+                                generatedOutputs.push({ name: `${base}_convertido.${targetId}`, blob: recBlob });
+                            } else {
+                                generatedOutputs.push({ name: `${base}_convertido.${targetId}`, blob: f });
+                            }
+                        } else if (targetId === 'gif' && fileType === 'video') {
+                            const vidUrl = URL.createObjectURL(f);
+                            const video = document.createElement('video');
+                            video.src = vidUrl;
+                            video.muted = true;
+                            await new Promise(r => video.onloadedmetadata = r);
+                            video.currentTime = 0;
+                            await new Promise(r => video.onseeked = r);
+                            const canvas = document.createElement('canvas');
+                            canvas.width = 320;
+                            canvas.height = Math.round(320 * (video.videoHeight / video.videoWidth));
+                            const ctx = canvas.getContext('2d');
+                            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                            const gifBlob = await new Promise(res => canvas.toBlob(res, 'image/gif', quality));
+                            generatedOutputs.push({ name: `${base}.gif`, blob: gifBlob });
+                        }
+                    }
+                }
+                else {
+                    for (let f of loadedFiles) {
+                        const ext = getFileExtension(f.name);
+                        const fileType = classifyFileExtension(ext);
+                        const base = getBaseName(f.name);
+
+                        // --- TRANSCRIPCIÓN DE AUDIO O VIDEO A TXT / DOC (GEMINI FREE TIER + RESPALDO OFFLINE) ---
+                        if ((fileType === 'audio' || fileType === 'video') && ['txt', 'doc'].includes(targetId)) {
+                            const geminiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+                            let transcribedText = '';
+
+                            if (geminiKey && navigator.onLine) {
+                                try {
+                                    transcribedText = await transcribeWithGeminiFreeTier(f, geminiKey, (msg) => showStatus(msg));
+                                } catch (gemErr) {
+                                    console.warn("Fallo en Gemini Free Tier, pasando a respaldo offline Whisper Small:", gemErr);
+                                    showStatus("Sin respuesta de Gemini; usando respaldo offline local...");
+                                }
+                            }
+
+                            if (!transcribedText) {
+                                if (!window.transcribeAudioBufferLocal) {
+                                    throw new Error("El motor de transcripción offline requiere conexión la primera vez para descargar el modelo.");
+                                }
+                                showStatus(`Extrayendo pista de voz local de ${f.name}...`);
+                                const float32Audio = await decodeMediaTo16kMono(f);
+                                transcribedText = await window.transcribeAudioBufferLocal(float32Audio, (msg) => showStatus(msg));
+                            }
+
+                            if (targetId === 'txt') {
+                                generatedOutputs.push({
+                                    name: `${base} (transcripcion).txt`,
+                                    blob: new Blob([transcribedText], { type: 'text/plain;charset=utf-8' })
+                                });
+                            } else if (targetId === 'doc') {
+                                const { Document, Packer, Paragraph, TextRun } = window.docx;
+                                const paragraphs = [
+                                    new Paragraph({ children: [new TextRun({ text: `TRANSCRIPCIÓN DE AUDIO: ${f.name}`, bold: true })] }),
+                                    new Paragraph({ children: [new TextRun("")] }),
+                                    ...transcribedText.split('\n').map(line => new Paragraph({ children: [new TextRun(line)] }))
+                                ];
+                                const doc = new Document({ sections: [{ children: paragraphs }] });
+                                const blob = await Packer.toBlob(doc);
+                                generatedOutputs.push({ name: `${base} (transcripcion).docx`, blob });
+                            }
+                        }
+                        else if (ext === 'pdf' && ['jpg','png'].includes(targetId)) {
+                            const bytes = await f.arrayBuffer();
+                            const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+                            const mime = targetId === 'png' ? 'image/png' : 'image/jpeg';
+                            for (let p = 1; p <= pdf.numPages; p++) {
+                                const page = await pdf.getPage(p);
+                                const vp = page.getViewport({ scale: dpiScale });
+                                const canvas = document.createElement('canvas');
+                                canvas.width = vp.width;
+                                canvas.height = vp.height;
+                                await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+                                const blob = await new Promise(res => canvas.toBlob(res, mime, quality));
+                                const suffix = pdf.numPages > 1 ? `_pag_${String(p).padStart(2,'0')}` : '';
+                                generatedOutputs.push({ name: `${base}${suffix}.${targetId}`, blob });
+                            }
+                        }
+                        else if (fileType === 'image' && ['jpg','png'].includes(targetId)) {
+                            const imgBitmap = await createImageBitmap(f);
+                            const canvas = document.createElement('canvas');
+                            canvas.width = imgBitmap.width;
+                            canvas.height = imgBitmap.height;
+                            const ctx = canvas.getContext('2d');
+                            if (targetId === 'jpg') {
+                                ctx.fillStyle = '#ffffff';
+                                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                            }
+                            ctx.drawImage(imgBitmap, 0, 0);
+                            const mime = targetId === 'png' ? 'image/png' : 'image/jpeg';
+                            const blob = await new Promise(res => canvas.toBlob(res, mime, quality));
+                            generatedOutputs.push({ name: `${base}.${targetId}`, blob });
+                        }
+                        else if (ext === 'pdf' && ['txt','doc','html'].includes(targetId)) {
+                            const bytes = await f.arrayBuffer();
+                            const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+                            let extracted = "";
+                            for (let p = 1; p <= pdf.numPages; p++) {
+                                const page = await pdf.getPage(p);
+                                const content = await page.getTextContent();
+                                extracted += content.items.map(i => i.str).join(' ') + "\n\n";
+                            }
+                            if (targetId === 'txt') {
+                                generatedOutputs.push({ name: `${base}.txt`, blob: new Blob([extracted], { type: 'text/plain;charset=utf-8' }) });
+                            } else if (targetId === 'doc') {
+                                const { Document, Packer, Paragraph, TextRun } = window.docx;
+                                const paragraphs = extracted.split('\n').map(line => new Paragraph({ children: [new TextRun(line)] }));
+                                const doc = new Document({ sections: [{ children: paragraphs }] });
+                                const blob = await Packer.toBlob(doc);
+                                generatedOutputs.push({ name: `${base}.docx`, blob });
+                            } else if (targetId === 'html') {
+                                const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${base}</title></head><body style="font-family:sans-serif;max-width:800px;margin:40px auto;line-height:1.6;"><pre style="white-space:pre-wrap;">${extracted}</pre></body></html>`;
+                                generatedOutputs.push({ name: `${base}.html`, blob: new Blob([html], { type: 'text/html;charset=utf-8' }) });
+                            }
+                        }
+                        else if (ext === 'docx' || ext === 'doc') {
+                            const arrayBuffer = await f.arrayBuffer();
+                            if (targetId === 'txt') {
+                                const res = await mammoth.extractRawText({ arrayBuffer });
+                                generatedOutputs.push({ name: `${base}.txt`, blob: new Blob([res.value], { type: 'text/plain;charset=utf-8' }) });
+                            } else if (targetId === 'html') {
+                                const res = await mammoth.convertToHtml({ arrayBuffer });
+                                const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${base}</title></head><body style="font-family:sans-serif;max-width:800px;margin:40px auto;line-height:1.6;">${res.value}</body></html>`;
+                                generatedOutputs.push({ name: `${base}.html`, blob: new Blob([html], { type: 'text/html;charset=utf-8' }) });
+                            }
+                        }
+                        else if (['xlsx','xls','csv'].includes(ext)) {
+                            const data = await f.arrayBuffer();
+                            const wb = XLSX.read(data);
+                            if (targetId === 'xls') {
+                                const outBuf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+                                generatedOutputs.push({ name: `${base}.xlsx`, blob: new Blob([outBuf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }) });
+                            } else if (targetId === 'txt') {
+                                const csv = XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]);
+                                generatedOutputs.push({ name: `${base}.txt`, blob: new Blob([csv], { type: 'text/plain;charset=utf-8' }) });
+                            } else if (targetId === 'html') {
+                                const htmlTable = XLSX.utils.sheet_to_html(wb.Sheets[wb.SheetNames[0]]);
+                                generatedOutputs.push({ name: `${base}.html`, blob: new Blob([htmlTable], { type: 'text/html;charset=utf-8' }) });
+                            }
+                        }
+                        else if (['txt','md','json','html'].includes(ext)) {
+                            const textContent = await f.text();
+                            if (targetId === 'doc') {
+                                const { Document, Packer, Paragraph, TextRun } = window.docx;
+                                const paragraphs = textContent.split('\n').map(line => new Paragraph({ children: [new TextRun(line)] }));
+                                const doc = new Document({ sections: [{ children: paragraphs }] });
+                                const blob = await Packer.toBlob(doc);
+                                generatedOutputs.push({ name: `${base}.docx`, blob });
+                            } else if (targetId === 'html') {
+                                const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${base}</title></head><body style="font-family:sans-serif;max-width:800px;margin:40px auto;line-height:1.6;"><pre style="white-space:pre-wrap;">${textContent}</pre></body></html>`;
+                                generatedOutputs.push({ name: `${base}.html`, blob: new Blob([html], { type: 'text/html;charset=utf-8' }) });
+                            } else if (targetId === 'txt') {
+                                generatedOutputs.push({ name: `${base}.txt`, blob: new Blob([textContent], { type: 'text/plain;charset=utf-8' }) });
+                            }
+                        }
+                    }
+                }
+
+                if (generatedOutputs.length === 0) {
+                    showStatus("No se generaron archivos compatibles para esa combinación.", true);
+                    return;
+                }
+
+                if (generatedOutputs.length === 1 || !autoZip) {
+                    generatedOutputs.forEach(item => triggerDownloadBlob(item.blob, item.name));
+                } else {
+                    const zip = new JSZip();
+                    generatedOutputs.forEach(item => zip.file(item.name, item.blob));
+                    const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+                    const base = getBaseName(loadedFiles[0].name);
+                    triggerDownloadBlob(zipBlob, `${base} (convertidos).zip`);
+                }
+
+                showStatus(`¡Listo! ${generatedOutputs.length} archivo(s) convertido(s) y descargado(s).`, true);
+            } catch (err) {
+                console.error(err);
+                showStatus("Error durante el proceso. Revisa el formato de entrada.", true);
+            }
+        }
+
+        function audioBufferToWavBlob(buffer) {
+            const numOfChan = buffer.numberOfChannels;
+            const length = buffer.length * numOfChan * 2 + 44;
+            const out = new DataView(new ArrayBuffer(length));
+            let channels = [], sampleRate = buffer.sampleRate, offset = 0, pos = 0;
+
+            function writeString(str) {
+                for (let i = 0; i < str.length; i++) {
+                    out.setUint8(pos++, str.charCodeAt(i));
+                }
+            }
+
+            writeString('RIFF');
+            out.setUint32(pos, length - 8, true); pos += 4;
+            writeString('WAVE');
+            writeString('fmt ');
+            out.setUint32(pos, 16, true); pos += 4;
+            out.setUint16(pos, 1, true); pos += 2;
+            out.setUint16(pos, numOfChan, true); pos += 2;
+            out.setUint32(pos, sampleRate, true); pos += 4;
+            out.setUint32(pos, sampleRate * 2 * numOfChan, true); pos += 4;
+            out.setUint16(pos, numOfChan * 2, true); pos += 2;
+            out.setUint16(pos, 16, true); pos += 2;
+            writeString('data');
+            out.setUint32(pos, length - pos - 4, true); pos += 4;
+
+            for (let i = 0; i < buffer.numberOfChannels; i++) {
+                channels.push(buffer.getChannelData(i));
+            }
+
+            while (pos < length) {
+                for (let i = 0; i < numOfChan; i++) {
+                    let sample = Math.max(-1, Math.min(1, channels[i][offset]));
+                    sample = (0.5 + sample < 0 ? sample * 32768 : sample * 32767);
+                    out.setInt16(pos, sample, true);
+                    pos += 2;
+                }
+                offset++;
+            }
+            return new Blob([out.buffer], { type: 'audio/wav' });
+        }
+
+        initGeminiApiKeyUI();
+        renderRadialRing();
+    </script>
+</body>
+</html>

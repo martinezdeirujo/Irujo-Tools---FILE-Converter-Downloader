@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Irujo Legal Tools - Extensión</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        width: 410px;
+        background: #020617;
+        color: #f1f5f9;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        padding: 14px;
+        font-size: 12px;
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #1e293b;
+        margin-bottom: 10px;
+      }
+      .title {
+        font-size: 14px;
+        font-weight: 800;
+        color: #ffffff;
+      }
+      .sub {
+        font-size: 10.5px;
+        color: #34d399;
+        margin-top: 1px;
+      }
+      .card {
+        background: #0f172a;
+        border: 1px solid #1e293b;
+        border-radius: 10px;
+        padding: 10px;
+        margin-bottom: 10px;
+      }
+      .label {
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #94a3b8;
+        margin-bottom: 5px;
+      }
+      input[type="url"] {
+        width: 100%;
+        background: #020617;
+        border: 1px solid #334155;
+        border-radius: 7px;
+        padding: 7px 9px;
+        color: #f1f5f9;
+        font-size: 11.5px;
+      }
+      input[type="url"]:focus {
+        outline: none;
+        border-color: #10b981;
+      }
+      .row {
+        display: flex;
+        gap: 6px;
+        margin-top: 8px;
+      }
+      button {
+        flex: 1;
+        border: none;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+        color: #ffffff;
+        transition: opacity 0.15s ease, background 0.15s ease;
+      }
+      button:disabled { opacity: 0.45; cursor: default; }
+      .btn-emerald { background: #059669; }
+      .btn-emerald:hover:not(:disabled) { background: #10b981; }
+      .btn-violet { background: #7c3aed; }
+      .btn-violet:hover:not(:disabled) { background: #8b5cf6; }
+      .btn-sky { background: #0284c7; }
+      .btn-sky:hover:not(:disabled) { background: #0ea5e9; }
+      .btn-slate { background: #1e293b; border: 1px solid #334155; color: #e2e8f0; }
+      .btn-slate:hover:not(:disabled) { background: #334155; }
+      .btn-workspace {
+        width: 100%;
+        background: linear-gradient(135deg, #059669, #0284c7);
+        padding: 9px 12px;
+        font-size: 12px;
+        font-weight: 700;
+        border-radius: 9px;
+      }
+      .btn-workspace:hover:not(:disabled) { filter: brightness(1.08); }
+      .check-row {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 11px;
+        color: #cbd5e1;
+        margin-top: 7px;
+        cursor: pointer;
+      }
+      .helper-note {
+        font-size: 10px;
+        color: #64748b;
+        margin-top: 4px;
+      }
+      .asset-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-height: 210px;
+        overflow-y: auto;
+      }
+      .asset-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        background: #020617;
+        border: 1px solid #1e293b;
+        border-radius: 8px;
+        padding: 6px 8px;
+      }
+      .thumb {
+        width: 38px;
+        height: 38px;
+        object-fit: cover;
+        border-radius: 5px;
+        border: 1px solid #334155;
+        flex-shrink: 0;
+      }
+      .asset-meta {
+        flex: 1;
+        min-width: 0;
+      }
+      .asset-name {
+        font-size: 11px;
+        font-weight: 600;
+        color: #e2e8f0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .asset-kind {
+        font-size: 10px;
+        color: #94a3b8;
+      }
+      .asset-actions {
+        display: flex;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+      .asset-btn {
+        flex: 0 0 auto;
+        padding: 5px 8px;
+        font-size: 10.5px;
+      }
+      .status {
+        font-size: 11px;
+        padding: 7px 9px;
+        border-radius: 8px;
+        background: #0f172a;
+        border: 1px solid #334155;
+        color: #cbd5e1;
+        margin-bottom: 10px;
+        display: none;
+      }
+      .status.visible { display: block; }
+      .status.error { border-color: #ef4444; color: #fecaca; }
+      .status.ok { border-color: #10b981; color: #a7f3d0; }
+      .hint-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 4px;
+      }
+      .mini-link {
+        background: transparent;
+        flex: 0 0 auto;
+        padding: 2px 6px;
+        font-size: 10px;
+        color: #38bdf8;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <div>
+        <div class="title">Irujo Legal Tools</div>
+        <div class="sub">Modo Ultra-Liviano · Actúa solo bajo demanda</div>
+      </div>
+    </div>
+
+    <div id="status" class="status"></div>
+    <div id="auth-helper" style="display: none; margin-bottom: 10px;">
+      <button id="btn-auth-server" class="btn-sky" type="button" style="width: 100%;">
+        Abrir servidor para autorizar sesión en Chrome
+      </button>
+    </div>
+
+    <div class="card">
+      <button id="btn-open-full-window" class="btn-workspace" type="button">
+        Abrir Ventana Irujo Maximizada (App Completa)
+      </button>
+      <div class="helper-note">
+        Se abre maximizada aparte para convertir, abrir archivos de tu PC, recortar o transcribir.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="hint-row">
+        <div class="label" style="margin-bottom: 0;">Enlace a descargar (detectado o pegado)</div>
+        <div style="display: flex; gap: 4px;">
+          <button id="btn-copy-url" class="mini-link" type="button">Copiar link</button>
+          <button id="btn-use-current" class="mini-link" type="button">Usar actual</button>
+        </div>
+      </div>
+      <input
+        id="target-url"
+        type="url"
+        placeholder="Pegá aquí cualquier enlace de Instagram, Facebook, YouTube, TikTok o PDF..."
+      />
+
+      <label class="check-row">
+        <input id="use-session-cookies" type="checkbox" checked />
+        <span>Usar mi sesión iniciada de Chrome (videos/fotos privados)</span>
+      </label>
+
+      <label class="check-row">
+        <input id="toggle-left-click" type="checkbox" />
+        <span>Activar menú rápido al clic izquierdo (en la pestaña actual)</span>
+      </label>
+      <div class="helper-note">
+        Sin scripts en páginas externas. El clic derecho funciona siempre sin refrescar.
+      </div>
+
+      <div class="row">
+        <button id="btn-dl-mp4" class="btn-violet" type="button">Descargar MP4</button>
+        <button id="btn-dl-mp3" class="btn-emerald" type="button">Descargar MP3</button>
+      </div>
+      <div class="row">
+        <button id="btn-dl-original" class="btn-sky" type="button">Foto / PDF original</button>
+        <button id="btn-open-converter" class="btn-slate" type="button">Enviar link a Ventana</button>
+      </div>
+    </div>
+
+    <div id="detected-card" class="card" style="display: none;">
+      <div class="label" id="detected-label">Fotos, videos y PDFs detectados en esta página</div>
+      <div id="asset-list" class="asset-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="label">Servidor Irujo Legal Tools</div>
+      <input id="server-url" type="url" placeholder="https://..." />
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

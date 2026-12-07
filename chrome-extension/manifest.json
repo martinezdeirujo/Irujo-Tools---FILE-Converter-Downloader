@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "Irujo Legal Tools - Descargar y Convertir",
+  "version": "1.9.2",
+  "description": "Puente ancho para videos pesados entre Facebook/Instagram/YouTube y la App de Escritorio Irujo (fijable en Windows) — inactiva cuando cerrás Irujo.",
+  "permissions": [
+    "activeTab",
+    "cookies",
+    "contextMenus",
+    "declarativeNetRequest",
+    "downloads",
+    "scripting",
+    "storage",
+    "tabs",
+    "webRequest"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "icons": {
+    "128": "icon128.png"
+  },
+  "action": {
+    "default_title": "Abrir App Irujo maximizada / Capturar video",
+    "default_icon": {
+      "128": "icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.run.app/*",
+        "https://*.lovable.app/*",
+        "https://*.lovableproject.com/*",
+        "https://*.netlify.app/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*",
+        "file://*/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+=================================================================
+Irujo Legal Tools - Navigator (Sin .bat ni ventanas de consola)
+=================================================================
+
+1. Hacé doble clic en "Iniciar_Navigator.html" o directo en
+   "newtab.html" para abrir tu página de inicio jurídica y Google.
+2. Hacé doble clic en "converter.html" para abrir el conversor
+   completo offline.
+3. Para tenerlo como aplicación instalada en tu Escritorio de Windows
+   con 2 clics desde Chrome o Edge:
+   Menú ⋮ -> Transmitir, guardar y compartir -> Instalar página como
+   aplicación.

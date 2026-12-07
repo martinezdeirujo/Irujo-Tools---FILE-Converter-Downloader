@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nueva pestaña — Irujo Legal Tools - Navigator</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        min-height: 100vh;
+        background: radial-gradient(circle at 50% 15%, #0f172a 0%, #020617 70%);
+        color: #f1f5f9;
+        font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 32px 20px;
+      }
+      .wrap {
+        width: 100%;
+        max-width: 760px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 28px;
+      }
+      .brand {
+        text-align: center;
+      }
+      .brand h1 {
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: #ffffff;
+      }
+      .brand h1 span {
+        color: #34d399;
+      }
+      .brand p {
+        margin-top: 6px;
+        font-size: 13px;
+        color: #94a3b8;
+      }
+      .search-box {
+        width: 100%;
+        max-width: 580px;
+        display: flex;
+        align-items: center;
+        background: #0f172a;
+        border: 1px solid #334155;
+        border-radius: 14px;
+        padding: 6px 8px 6px 16px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      }
+      .search-box:focus-within {
+        border-color: #10b981;
+      }
+      .search-box input {
+        flex: 1;
+        background: transparent;
+        border: none;
+        color: #ffffff;
+        font-size: 14px;
+        outline: none;
+      }
+      .search-box button {
+        background: #059669;
+        color: #ffffff;
+        border: none;
+        border-radius: 10px;
+        padding: 9px 18px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .search-box button:hover {
+        background: #10b981;
+      }
+      .section-title {
+        width: 100%;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #64748b;
+        margin-bottom: 10px;
+      }
+      .grid {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+        gap: 12px;
+      }
+      .tile {
+        background: #0f172a;
+        border: 1px solid #1e293b;
+        border-radius: 14px;
+        padding: 14px 12px;
+        text-decoration: none;
+        color: #e2e8f0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+      }
+      .tile:hover {
+        transform: translateY(-2px);
+        border-color: #10b981;
+        background: #162033;
+      }
+      .tile-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        background: #020617;
+        border: 1px solid #334155;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+      }
+      .tile-name {
+        font-size: 12.5px;
+        font-weight: 600;
+        text-align: center;
+      }
+      .tile-sub {
+        font-size: 10.5px;
+        color: #94a3b8;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="brand">
+        <h1>Irujo Legal Tools <span>- Navigator</span></h1>
+        <p>Espacio de navegación profesional con cuenta de Google, portales judiciales y descarga multimedia</p>
+      </div>
+
+      <form id="search-form" class="search-box">
+        <input id="q" type="text" autofocus placeholder="Buscar en Google o escribir una URL..." />
+        <button type="submit">Ir</button>
+      </form>
+
+      <div style="width: 100%;">
+        <div class="section-title">Google y Correo</div>
+        <div class="grid">
+          <a class="tile" href="https://mail.google.com/">
+            <div class="tile-icon">✉️</div>
+            <div class="tile-name">Gmail</div>
+            <div class="tile-sub">Correo Google</div>
+          </a>
+          <a class="tile" href="https://drive.google.com/">
+            <div class="tile-icon">📁</div>
+            <div class="tile-name">Google Drive</div>
+            <div class="tile-sub">Archivos en nube</div>
+          </a>
+          <a class="tile" href="https://calendar.google.com/">
+            <div class="tile-icon">📅</div>
+            <div class="tile-name">Calendar</div>
+            <div class="tile-sub">Audiencias y plazos</div>
+          </a>
+          <a class="tile" href="https://meet.google.com/">
+            <div class="tile-icon">🎥</div>
+            <div class="tile-name">Google Meet</div>
+            <div class="tile-sub">Videollamadas</div>
+          </a>
+          <a class="tile" href="https://accounts.google.com/">
+            <div class="tile-icon">👤</div>
+            <div class="tile-name">Cuenta Google</div>
+            <div class="tile-sub">Iniciar / Gestionar</div>
+          </a>
+        </div>
+      </div>
+
+      <div style="width: 100%;">
+        <div class="section-title">Portales y Herramientas</div>
+        <div class="grid">
+          <a class="tile" href="https://www.scba.gov.ar/">
+            <div class="tile-icon">⚖️</div>
+            <div class="tile-name">SCBA</div>
+            <div class="tile-sub">Suprema Corte</div>
+          </a>
+          <a class="tile" href="https://mev.scba.gov.ar/">
+            <div class="tile-icon">📂</div>
+            <div class="tile-name">MEV SCBA</div>
+            <div class="tile-sub">Mesa Virtual</div>
+          </a>
+          <a class="tile" href="https://www.pjn.gov.ar/">
+            <div class="tile-icon">🏛️</div>
+            <div class="tile-name">PJN</div>
+            <div class="tile-sub">Poder Judicial</div>
+          </a>
+          <a class="tile" href="https://www.youtube.com/">
+            <div class="tile-icon">▶️</div>
+            <div class="tile-name">YouTube</div>
+            <div class="tile-sub">Videos</div>
+          </a>
+          <a class="tile" href="https://www.instagram.com/">
+            <div class="tile-icon">📷</div>
+            <div class="tile-name">Instagram</div>
+            <div class="tile-sub">Redes</div>
+          </a>
+          <a class="tile" href="https://www.facebook.com/">
+            <div class="tile-icon">📘</div>
+            <div class="tile-name">Facebook</div>
+            <div class="tile-sub">Redes</div>
+          </a>
+          <a class="tile" href="https://web.whatsapp.com/">
+            <div class="tile-icon">💬</div>
+            <div class="tile-name">WhatsApp Web</div>
+            <div class="tile-sub">Mensajería</div>
+          </a>
+          <a id="converter-tile" class="tile" href="/">
+            <div class="tile-icon">🔄</div>
+            <div class="tile-name">FILE Converter</div>
+            <div class="tile-sub">Conversor integrado</div>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      if (window.location.protocol === 'file:') {
+        var tile = document.getElementById('converter-tile');
+        if (tile) tile.setAttribute('href', './converter.html');
+      }
+      document.getElementById('search-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var val = document.getElementById('q').value.trim();
+        if (!val) return;
+        if (/^https?:\/\//i.test(val)) {
+          window.location.href = val;
+        } else if (/^[a-z0-9.-]+\.[a-z]{2,}(?:\/.*)?$/i.test(val)) {
+          window.location.href = 'https://' + val;
+        } else {
+          window.location.href = 'https://www.google.com/search?q=' + encodeURIComponent(val);
+        }
+      });
+    </script>
+  </body>
+</html>
